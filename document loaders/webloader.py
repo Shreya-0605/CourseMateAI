@@ -1,6 +1,11 @@
-from langchain_community.document_loaders import WebBaseLoader
+from dotenv import load_dotenv
+from langchain_community.document_loaders import PyPDFLoader
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_community.vectorstores import Chroma
+from langchain_community.embeddings import JinaEmbeddings
+load_dotenv()
+embedding_model = JinaEmbeddings()
 
-url="https://help.pinterest.com/en/guide/all-about-pinterest"
-data=WebBaseLoader(url)
-docs=data.load()
-print(docs[0].page_content)
+test_embedding = embedding_model.embed_query("This is a test sentence.")
+print("Jina embedding works!")
+print("Vector length:", len(test_embedding))

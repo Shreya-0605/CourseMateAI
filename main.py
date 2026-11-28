@@ -1,26 +1,53 @@
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
-from langchain_community.document_loaders import PyPDFLoader
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-
+from langchain_community.embeddings import JinaEmbeddings
+from langchain_community.vectorstores import Chroma
 load_dotenv()
-data=PyPDFLoader("document loaders/InternshipReport.pdf")
-docs=data.load()
 
-splitter=RecursiveCharacterTextSplitter(
-    chunk_size=1000,
-    chunk_overlap=200
+embedding_model=JinaEmbeddings()
+
+vectorstore=Chroma(
+    persist_directory="chroma-db",
+    embedding_function=embedding_model
 )
-chunks=splitter.split_documents(docs)
 
-template=ChatPromptTemplate.from_messages(
-    [("system","You are a helpful assistant that summarizes text."),
-     ("human","{data}")
-     ])
+retriever = vectorstore.as_retriever(
+    search_type="mmr",
+    search_kwargs={
+        "k":3,
+        "fetch_k":10,
+        "lambda_mult":0.5
+        }
+)
+llm=ChatGroq(model="openai/gpt-oss-20b")
+prompt=ChatPromptTemplate.from_messages(
+    [("system","""
+    You are a helpful assistant that summarizes text.
+    Use only the provided context to answer the question.
+    If you don't know the answer, just say that you don't know ."""),
+     ("human", """Context:
+        {context}
 
-model=ChatGroq(model="openai/gpt-oss-20b")
+        Question:
+        {question}
+    """)
+    ]
+)
+print("Rag system is ready to answer your questions. Type 0 to exit.")
+while True:
+    query=input("You: ")
+    if query=="0":
+        break
+    docs=retriever.invoke(query) 
 
-prompt=template.invoke({"data":docs[0].page_content})
-result=model.invoke(prompt)
-print(result.content)
+    context="\n\n".join(
+        [doc.page_content for doc in docs]
+    )
+
+    final_prompt=prompt.invoke({
+        "context": context,
+        "question": query
+    })
+    response=llm.invoke(final_prompt)
+    print("\n AI: ",response.content )

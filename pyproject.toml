@@ -7,7 +7,9 @@ authors = [
     { name = "Shreya-0605", email = "sambareshreya@gmail.com" }
 ]
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "fonttools>=4.69.1",
+]
 
 [project.scripts]
 cousemateai = "cousemateai:main"
